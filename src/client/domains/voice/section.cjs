@@ -758,7 +758,9 @@ function VoiceSection(props) {
   //     ⇒ 改为**变长参数**：多于一个就合并渲染（不再有"传了却不见"的静默形态）。
   //     ⚠ GEOLOCK-10 锁住这条：传入 >1 控件时必须全部出现在渲染树里。
   const field = (label, ...controls) => React.createElement('div', { className: 'va-row' },
-    React.createElement('span', { className: 'va-lb' }, label),
+    // U20 修复（2026-11-22）：EN「Ambient noise」在 76px 标签列内被省略号截断且无全文入口
+    //   ⇒ 标签同时带 title（悬停可见全文）与 aria-label（读屏可达）；视觉仍走 ellipsis。
+    React.createElement('span', { className: 'va-lb', title: label, 'aria-label': label }, label),
     React.createElement('div', { className: 'va-ct' }, controls.length === 1 ? controls[0] : controls),
   );
 

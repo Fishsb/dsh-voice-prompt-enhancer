@@ -87,8 +87,8 @@ test('GEOLOCK-03 行结构 = 固定宽标签列 + 弹性控件列（这是六行
   // ① 唯一的行构造器（六行共用它 ⇒ 结构必然一致，⛔ 不允许某行自己拼一套）
   assert.ok(/const field = \(label, \.\.\.controls\) => React\.createElement\('div', \{ className: 'va-row' \},/.test(s),
     '行构造器 field(label, ...controls) 须在位且只此一份（变长签名 = 不会静默丢控件）');
-  assert.ok(s.includes("React.createElement('span', { className: 'va-lb' }, label)"),
-    '行内标签须走 .va-lb（固定宽列）');
+  assert.ok(s.includes("React.createElement('span', { className: 'va-lb', title: label, 'aria-label': label }, label)"),
+    '行内标签须走 .va-lb（固定宽列）且带 title/aria-label（EN 截断时可看全文）');
   assert.ok(s.includes("className: 'va-ct' }, controls.length === 1 ? controls[0] : controls"),
     '行内控件须走 .va-ct（弹性列），多控件合并渲染');
   // ② 主网格 = 四个下拉格 + 两个**已具名**的格（hotkeyField / noiseField）
