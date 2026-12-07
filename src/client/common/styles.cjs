@@ -282,7 +282,8 @@ const CSS = [
   ,'.dsh-vi-btn.dsh-vi-busy{opacity:.7;cursor:default}'
   ,'.dsh-vi-btn.dsh-vi-err{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 6%,transparent)}'
   // 2026-08-20（用户需求）：🎤 与 ✨ 按钮间距最小（紧邻时 -8px 收近，留 4px 视觉间隔）
-  ,'.dsh-enh-btn + .dsh-vi-btn{}'
+  // 2026-12-07：原空规则 `.dsh-enh-btn + .dsh-vi-btn{}` 已删（声明体为空，零效果）；
+  //   配套的负边距一并移除，理由见本文件 `.dsh-plg-tgl-on` 之后。
   ,'.dsh-vi-label{font-weight:500}'
   ,'.dsh-vi-err-msg{font-size:12px;margin-left:4px}'
   ,'.dsh-vi-section{display:flex;flex-direction:column;gap:6px}'
@@ -332,8 +333,10 @@ const CSS = [
   '.dsh-vi-slider:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:4px}',
   '.dsh-plg-tgl{text-align:center}',
   '.dsh-plg-tgl-on{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}',
-  '.dsh-enh-btn{margin-right:-12px}',
-  '.dsh-vi-btn{margin-right:-12px}',
+  // 2026-12-07：移除 .dsh-enh-btn / .dsh-vi-btn 的无条件负右边距（原 −12px）。
+  //   该值服务于「🎤 紧邻 ✨ 时收近」，但自 P1-a 起插件自建 🎤 退役、改用官方控件，
+  //   `.dsh-vi-btn` 已无组件渲染 ⇒ 边距失去作用对象，只会把 ✨ 压向右侧模型选择器
+  //   （叠加第三方主题时实测重叠 9px）。将来若恢复自建 🎤，应改为仅相邻时生效。
   '.dsh-vi-wave{transform:translateY(-1px)}'
   ,
   // ═══════════════════════════════════════════════════════════════════════════
