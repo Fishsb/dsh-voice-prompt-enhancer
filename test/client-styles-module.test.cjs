@@ -20,10 +20,26 @@ test('CSTYLE-02 关键布局选择器与属性逐字保留', () => {
     '.dsh-vi-slider{flex:1 1 auto;min-width:96px',
     '.dsh-plg-select-model{flex:1 1 0;min-width:135px}',
     '.dsh-plg-row > .dsh-plg-muted{flex:none;white-space:nowrap;max-width:40%',
-    '.dsh-enh-btn{margin-right:-12px}',
+    // `.dsh-enh-btn{margin-right:-12px}` 已移除：该负边距无作用对象，
+    //   改由下方 CSTYLE-05 否定断言守护。
   ]) {
     assert.ok(CSS.includes(fragment), '样式锚点缺失：' + fragment);
   }
+});
+
+test('CSTYLE-05 右槽按钮不得再带无条件负右边距（防回归）', () => {
+  // 判据只认 CSS 文本（`CSS` 是数组 join 后的纯文本，不含引号）。
+  const negMarginRules = (CSS.match(/[^{}]+\{[^{}]*margin-right\s*:\s*-\d[^{}]*\}/g) || [])
+    .map((s) => s.trim());
+  assert.deepEqual(negMarginRules, [],
+    '⛔ 不得再出现无条件负右边距的 CSS 规则（会让 ✨ 压住相邻控件）；实得 '
+    + JSON.stringify(negMarginRules));
+  // 负控：判据须能命中负右边距，否则本锁无被测物
+  assert.equal(('.dsh-x{margin-right:-12px}'.match(/[^{}]+\{[^{}]*margin-right\s*:\s*-\d[^{}]*\}/g) || []).length, 1,
+    '负控：判据正则须能命中负右边距规则');
+  // 正控：margin-right:0 不得被误判
+  assert.equal(('.dsh-y{margin-right:0}'.match(/[^{}]+\{[^{}]*margin-right\s*:\s*-\d[^{}]*\}/g) || []).length, 0,
+    '正控：margin-right:0 不得被误判为负值');
 });
 
 test('CSTYLE-03 源模块体不含 module.exports，模块导出仅一份', () => {
