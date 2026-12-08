@@ -64,6 +64,13 @@ test('CSTYLE-07 纠错失败态选择器须为单类名', () => {
   assert.ok(errRules[0].includes('--dsw-alias-state-error-primary'), '失败态规则须走既有错误态色族 token');
 });
 
+test('CSTYLE-08 ✨ 按钮 gap 必须对齐宿主 trigger（4px，防 #18 被覆盖回 5px）', () => {
+  const rules = (CSS.match(/\.dsh-enh-btn\{[^}]*\}/g) || []);
+  assert.equal(rules.length, 1, '应恰有一条 .dsh-enh-btn 基础规则；实得 ' + rules.length);
+  assert.ok(/\bgap:4px\b/.test(rules[0]), 'gap 必须为 4px（对齐模型 trigger）；实得：' + rules[0].slice(0,120));
+  assert.ok(!/\bgap:5px\b/.test(rules[0]), '⛔ 不得回退为 gap:5px');
+});
+
 test('CSTYLE-03 源模块体不含 module.exports，模块导出仅一份', () => {
   const source = stylesSource();
   assert.equal(source.split('module.exports =').length - 1, 1);
