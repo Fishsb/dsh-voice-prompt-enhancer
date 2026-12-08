@@ -217,7 +217,7 @@ function correctionPhaseKnown(p) {
  *   · changed   → dsh-enh-btn-result dsh-enh-btn-text（= ✨「已完成」同一个类）
  *   · unchanged → dsh-enh-btn-text（= ✨ 空闲态；⚠ 中性色，因为**这不是成功也不是失败**）
  *   · skipped   → dsh-enh-btn-text dsh-plg-upd-outdated（既有「关闭/未启用」警示色，全仓已在用）
- *   · failed    → dsh-enh-btn-text dsh-vi-err（既有错误态色，与 🎤 错误态同族）
+ *   · failed    → dsh-enh-btn-text dsh-vi-err（既有错误态色族）
  *   ⛔ 未新增任何 CSS 类 ⇒ 不改 styles.js（与 UI 回退批零文件重叠）。
  */
 function correctionPhaseView(phase) {
