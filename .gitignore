@@ -19,6 +19,8 @@ docs/map/
 AGENTS.md
 # 开发参考文档（本地管理用，不推 GitHub）
 docs/devref/
+# AgentTeams 协作状态（已归档 team 的 inbox/*.jsonl、team.json 与 retired-members.json，本机机读件，不入仓）
+.agent-teams/
 
 # ---- 临时与系统文件 ----
 *.log
