@@ -4,7 +4,8 @@
      删掉 3.3.1 / 3.3.2 / 3.3.3 三条**无章节的死链**（本文件不含这三个版本的章节，链接指向不存在的锚点）；
      补上 [3.5.0]（被 3.5.1 的 compare 引用，此前缺失）。
      ⚠ 若将来要恢复 3.3.x 的详细记录，须先补章节再补链接，顺序不可反。 -->
-[Unreleased]: https://github.com/Fishsb/dsh-voice-prompt-enhancer/compare/v3.5.1...HEAD
+[Unreleased]: https://github.com/Fishsb/dsh-voice-prompt-enhancer/compare/v3.5.2...HEAD
+[3.5.2]: https://github.com/Fishsb/dsh-voice-prompt-enhancer/compare/v3.5.1...v3.5.2
 [3.5.1]: https://github.com/Fishsb/dsh-voice-prompt-enhancer/compare/v3.5.0...v3.5.1
 [3.5.0]: https://github.com/Fishsb/dsh-voice-prompt-enhancer/compare/v3.4.2...v3.5.0
 [3.4.2]: https://github.com/Fishsb/dsh-voice-prompt-enhancer/compare/v3.4.1...v3.4.2
@@ -14,7 +15,7 @@
 本项目所有重要变更记录于此文件。
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。完整发布说明见 [GitHub Releases](https://github.com/Fishsb/dsh-voice-prompt-enhancer/releases)。
 
-> 📌 **章节覆盖范围（2026-11-24 真值订正批登记）**：`release-notes/` 现存 **10 份**说明（3.2.3 / 3.2.4 / 3.3.1 / 3.3.2 / 3.3.3 / 3.4.0 / 3.4.1 / 3.4.2 / 3.5.0 / 3.5.1）。其中 **3.2.3–3.3.3 这五个版本只存 `release-notes/` 文件与远端 GitHub Releases，本文件不为它们设 `##` 章节**（正文不补写、链接表也不设死链）；本文件的 `##` 版本章节自 **3.4.0** 起。
+> 📌 **章节覆盖范围（2026-11-24 真值订正批登记）**：`release-notes/` 现存 **11 份**说明（3.2.3 / 3.2.4 / 3.3.1 / 3.3.2 / 3.3.3 / 3.4.0 / 3.4.1 / 3.4.2 / 3.5.0 / 3.5.1 / 3.5.2）。其中 **3.2.3–3.3.3 这五个版本只存 `release-notes/` 文件与远端 GitHub Releases，本文件不为它们设 `##` 章节**（正文不补写、链接表也不设死链）；本文件的 `##` 版本章节自 **3.4.0** 起。
 
 > 实测标注纪律：每条变更须在文末标注「已实测：<方式/等级>」；未实测不得合入（2026-08-24 门禁化）。
 
@@ -22,6 +23,9 @@
 
 ## [Unreleased]
 
+## [3.5.2] - 2026-12-08
+
+- **合并社区 PR #17/#18/#19（UI 收尾 · 2026-12-08）· [PE-F02/PE-F04]**：合并用户提交的三个 UI PR——① **#17** 移除 `.dsh-enh-btn` / `.dsh-vi-btn` 的无条件 `margin-right:-12px`（P1-a 自建 🎤 退役后 `.dsh-vi-btn` 无组件渲染，负边距只会把 ✨ 压向右侧模型选择器）；② **#18** `.dsh-enh-btn` `gap` 5px→4px，对齐宿主模型 trigger；③ **#19** 清理无组件渲染的 `.dsh-vi-*` voice 样式（规则 13→2，保留 `.dsh-vi-err` / `.dsh-vi-section`，并把失败态复合选择器解耦为单类名）。#19 与 #17 在 3 个文件冲突（同删同一批 CSS 与测试锚点），已 rebase 合成并重建产物。**真机页面复验抓到的回归**：合并 #19 时整体取 PR#19 的 `styles.cjs`，把 #18 的 `gap:4px` 覆盖回 `5px`；已修（`5cf47b384`）并新增 **`CSTYLE-08`** 值锁（断言 `.dsh-enh-btn` gap=4px、不得 5px）。**已实测**：全量 `npm test` **1055/1055 pass / 0 fail**；门禁 **6 PASS / 0 FAIL / 1 SKIP（arch-claims 基线）**；真机页面（127.0.0.1:3080 强制刷新后）`.dsh-enh-btn` 计算 `gap=4px`、`margin-right=0px`、✨ 与模型选择器净间距 **+12px（无重叠）**、CSS 中无 `.dsh-vi-btn/-wave/-slider` 规则。— [PE-F02/PE-F04]
 - **文档真值订正 · TSK-12 批（2026-11-24 · **仅文档**，不改代码 / 不改 `package.json` / 不重建产物）· [PE-F01/PE-F02/PE-F04]**：把 16 处「文档描述与磁盘实测不符」改到与实测一致。`AGENTS.md`：`src/host` **20 件 / 5723 行**（口径 `wc -l` 逐文件求和；「末行无换行也算一行」= 5724）· `src/client` **30 件 / 8170 行**（同口径 8172）· `src/host` 组成改为 `app.cjs` + `domains/enhance/**` + `domains/{diagnostics,models,settings,voice}/**`（**全为 .cjs、无 .js**）· `build-host` 改为 `bundleModules({ root, entry: 'src/host/app.cjs' })` 模块表打包（**已无字符串 chunk / 注入标记**）· `sync-prompts` 生成区改为 `src/host/domains/enhance/prompts.cjs` · §5 旧 chunk 口径改为现结构（client `app.cjs`+`common/`·`domains/`·`ui/`；host `app.cjs`+`domains/`）· `lib/index.cjs` 行数 `109 → 113` 并注明该文件无 `lines()` 标识符（原文把行数记成了函数名）· 测试面 **94 个 `.test.cjs` / 1051 项** · `release-notes/` 计数 9 → 10（本批新增 3.5.0 说明的连带）。`docs/compatibility-matrix.md`：`voice.correction.windowRounds` `1–3` → **0–5（0 = 「无参考」合法档，非非法回落）** 且同文件 L38 的「最近 1~3 轮」一并订正 · 版本矩阵当前 **3.5.1** · localStorage 键来源 `src/client/constants.js` → `src/client/common/constants.cjs:7` · 词典上限行号 `:72-73` → `:76-77`。`CHANGELOG.md`：补 `## [3.5.0]` 章节（原先 `[3.5.0]` 只是 L9 的链接、无对应章节 = 死链）并新增 `release-notes/3.5.0.md`；正文头部显式登记「**3.2.3–3.3.3 只存 `release-notes/` 与远端 GitHub Releases，本文件不为它们设章节**」。
   - **已实测**（16 项文档改动全部落地后复跑）：`npm test` **tests 1051 / pass 1051 / fail 0 / cancelled 0 / skipped 0 / EXIT=0**（90.2s）；`npm run gate`（裸跑）**退出码 2 = 未判全**——7 环 PASS 6 · FAIL 0 · SKIP 1（SKIP = `arch-claims`，扫描面在治理根/仓外且 gitignore，构造性缺位）；`npm run gate -- --accept-unjudged=arch-claims,cards` **退出码 0**（读数来自**基线接纳**，非全判通过）；7 环明细：dead-code / rpc / prompts / cards / pkg-identity / shared-fns 全 PASS。本批未改 `src/` / `lib/` / `scripts/` / `test/` / 产物，故 `build-host --check` / `build-client --check` 不受影响（**未重跑**，不作为本批证据）。
 - **修复：U20 EN 标签截断与底部按钮 1px 溢出（2026-11-22 · 承 P2 U20 实测）· [PE-F02/PE-F04]**：① 语音行标签 `.va-lb` 增加 `title` 与 `aria-label`（文本不变）⇒ EN「Ambient noise」在 76px 列内被省略号截断时，悬停/读屏仍可取得全文；② `.dsh-plg-btn-cell` 增加 `letter-spacing:-0.01em`（16 字符约省 2px）⇒ 消除「Restore defaults」实测 `scrollWidth 99 / clientWidth 98` 的 1px 溢出；**100×32 几何锁不变**。
