@@ -35,7 +35,7 @@
 | `config/get` | client → host | 读取磁盘配置（$DSH_HOME/dsh-voice-prompt-enhancer.config.json；DSH Desktop 动态端口配置恢复） | 只读 |
 | `config/set` | client → host | 写入磁盘配置（原子写 tmp+rename，≤1MB） | 用户触发 |
 | `voice/status` | client → host | 语音引擎就绪态（**委托官方 `ctx.speechToText.snapshot()`**）+ 清口水词就绪态 | 只读 |
-| `voice/correct` | client → host | **语音输入纠错**（独立语音增值步 · `CHG-143`）：识别完成后对草稿做**字词层低争议订正**（可带**最近 1~3 轮**显式会话参考判语境，默认 1 轮，配置键 `voice.correction.windowRounds`）；**与自动增强并联**、由 `voice.correction.enabled` 开关控制 | 用户触发 |
+| `voice/correct` | client → host | **语音输入纠错**（独立语音增值步 · `CHG-143`）：识别完成后对草稿做**字词层低争议订正**（可带**最近 0~5 轮**显式会话参考判语境——**0 = 「无参考」合法档**，1–5 = 参考最近 N 轮，默认 1 轮；配置键 `voice.correction.windowRounds`，见 `lib/voice-config.cjs:43-47`）；**与自动增强并联**、由 `voice.correction.enabled` 开关控制 | 用户触发 |
 
 > 注：`models/*` / `logs/*` / `template/*` / `enhance*` / `cancel` / `voice/correct` 共 **12** 条注册于 `plugin-host.js`（由 `lib/index.cjs` 读出 `BODY` 并桥接）；`config/*` / `voice/status` 共 **3** 条注册于 **host 半部 `lib/` 侧的真 CommonJS 模块**——`config/*` 在 `lib/rpc-config.cjs`、`voice/status` 在 `lib/rpc-voice.cjs`（P2-3 拆分批起；`lib/index.cjs` 现为**薄装配入口**，自身不注册 RPC）。⚠ `CHG-143` 起 `voice/correct` 的**注册面在 bundle（`plugin-host.js`）内**，**不在** `lib/rpc-voice.cjs`（后者仍只注册 `voice/status`）——其参数校验 schema 仍在 `lib/rpc-schema.cjs`（schema 面与注册面**可分离**）。两侧同挂 `/dsh-voice-prompt-enhancer/rpc`，合计 **15** 条（以 `harness.handle(` 枚举逐条对照 —— **P2-3 起派生面 = `lib/` 下全部非生成 `.cjs` + `plugin-host.js`**，可由 `node scripts/rpc-manifest.mjs` 复算）。
 >
@@ -97,8 +97,8 @@
 | `voice.autoEnhance` | boolean | `false` | 识别后自动增强 |
 | `voice.autoEnhanceMode` | string | `''` | 自动增强使用的档位（空 = 跟随全局） |
 | `voice.correction.enabled` | boolean | `false` | 语音纠错开关 |
-| `voice.correction.windowRounds` | number | `1` | 纠错参考的最近 N 轮（1–3，非法回落 1） |
-| `voice.dictionary.entries` | array | `[]` | 学习词典 `[{from,to,hits,at,enabled}]`（≤500 条，词长 ≤20）⚠ 2026-11-17 订正：原写「≤20 条，词长 ≤10」与 `lib/voice-config.cjs:72-73` 不符 |
+| `voice.correction.windowRounds` | number | `1` | 纠错参考的最近 N 轮（**0–5 整数**；**0 = 无参考**，合法档不是非法值；负数 / >5 / 非整数 / 缺省 ⇒ 回落默认 1。归一实现见 `lib/voice-config.cjs:43-47`） |
+| `voice.dictionary.entries` | array | `[]` | 学习词典 `[{from,to,hits,at,enabled}]`（≤500 条，词长 ≤20）⚠ 2026-11-17 订正：原写「≤20 条，词长 ≤10」与 `lib/voice-config.cjs:76-77` 不符 |
 | `template.mode` | string | `builtin` | 模板模式（兼容保留；新 UI 以每模式 `pick` 为准） |
 | `template.texts` | object | 内置 | 每模式模板（兼容保留；有 `pick` 时不再参与解析） |
 | `template.pick` | object | 各模式 `default` | 每模式选中模板键：`default`（默认模板）/ `increment`（增量模板）/ `custom:<index>`（自定义列表条目）；非法/越界回退 `default`。旧内置键 `supplement` / `dev` 读取时迁为 `increment`（`plugin-host.js:1691`） |
@@ -117,7 +117,7 @@
 
 | key | 说明 |
 |---|---|
-| `dsh.enhance.config.v2` | 配置缓存（`src/client/constants.js` 的 `CONFIG_KEY`；旧键 `dsh.enhance.config.v1` 仅读迁移） |
+| `dsh.enhance.config.v2` | 配置缓存（`src/client/common/constants.cjs:7` 的 `CONFIG_KEY` = `dsh.enhance.config.v2`；旧键 `dsh.enhance.config.v1` 仅读迁移） |
 | 会话内存 `memoryRounds` | 记忆链（仅内存） |
 
 ---
@@ -129,7 +129,7 @@
 | ≤ 2.8.3 | 隐式 | 0.1.5 / 0.1.6 | 无显式协议版本 |
 | 3.0.0（重构目标） | `protocolVersion: 1` | `protocolVersion: 1` | 显式协商（⚠ `protocolVersion` 现无代码读写：`src/` `lib/` `plugin-host.js` 全零命中，仅作历史对照） |
 | 3.2.x | `protocolVersion: 1` | 0.1.12+（内容哈希重建） | update/portRestart 独立化（服务模式 schtasks / 默认模式脚本）；执行器专注一键更新/watchdog（该 RPC 与 watchdog 已于 3.3.x 之后的迭代退役，此处仅作历史版本对照） |
-| 3.3.x – 3.4.2（当前） | `protocolVersion: 1` | **已退役（无）** | ⚠ **P1-c（2026-10-13）：更新执行器整体退役**（`lib/updater-host.cjs` / `lib/stage-install.cjs` 已删）⇒ **executor protocol 概念不再适用**，更新/安装交回官方 plugin manager；**插件内重启能力退役**（`update/portRestart` / `update/makeShortcut` / 执行器 `restart` / watchdog / 维护救援 CLI 全部移除）；**`update/install` 亦已退役**（勿再误读为现行能力）——装完由官方流程提示重启 DSH 生效 |
+| 3.3.x – 3.5.1（当前） | `protocolVersion: 1` | **已退役（无）** | ⚠ **P1-c（2026-10-13）：更新执行器整体退役**（`lib/updater-host.cjs` / `lib/stage-install.cjs` 已删）⇒ **executor protocol 概念不再适用**，更新/安装交回官方 plugin manager；**插件内重启能力退役**（`update/portRestart` / `update/makeShortcut` / 执行器 `restart` / watchdog / 维护救援 CLI 全部移除）；**`update/install` 亦已退役**（勿再误读为现行能力）——装完由官方流程提示重启 DSH 生效 |
 
 兼容策略：
 
