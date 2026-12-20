@@ -55,6 +55,11 @@ test('P5-01 每个环各自输出恰一条 RING-STATE 契约行（行首锚定 +
     assert.ok(['PASS', 'FAIL', 'SKIP'].includes(parsed[0].state), id + ' 状态应在三态闭集内');
     assert.ok(parsed[0].reason && parsed[0].reason.length > 0, id + ' 契约行应带非空 reason');
   }
+  // P1-1：card-arch 冲突分支必须先发 RING-STATE（点名冲突 id），再 exit(1)。
+  const cardSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'card-arch-consistency.mjs'), 'utf8');
+  const emitAt = cardSrc.indexOf("emitRingState('cards'");
+  const exitAt = cardSrc.indexOf('if (conflicts.length) process.exit(1)');
+  assert.ok(emitAt !== -1 && exitAt > emitAt, 'card-arch 冲突必须先 emit RING-STATE 再 exit');
 });
 
 test('P5-02 契约行走 stderr，机读数据面（stdout）保持纯净：rpc/cards 的 --json 仍可 parse', () => {

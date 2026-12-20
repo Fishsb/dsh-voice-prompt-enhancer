@@ -829,8 +829,6 @@ if (has('--json')) {
 //   ⇒ `--check` 因此**不再改变退出码**（冲突本就退 1；未判全两态都退 0），只区分未判全时的读数措辞。
 //     保留该旗的原因：gate 链显式传它（scripts/gate.mjs RINGS），且 arch-claims **B234-1** 有硬门
 //     「实装 --check 的环在链上必须带 --check」——删掉此旗会让第 4 环判红。
-if (conflicts.length) process.exit(1);   // 未判全不退非零：见上 ②（链上硬约束，保 SKIP/FAIL 可分）
-
 // 状态出口（T1/P5）：三态与尾行 tailLine、退出码**同源**（读 conflicts/skips/passed/health 同一批量）。
 //   FAIL = 有冲突；SKIP = 未判全（有 SKIP 或读侧不可判）/ 未带 --check；PASS = 冲突 0 且判全。
 const rangeState = conflicts.length
@@ -841,3 +839,7 @@ const rangeState = conflicts.length
       ? ['SKIP', `未判全：断言 ${passed.length} · SKIP ${skips.length}${skips.length ? '（未判：' + unjudged.join(',') + '）' : ''}`]
       : ['PASS', `判据全过（无 SKIP、读侧干净）：断言 ${passed.length} 通过 · 冲突 0 · 真判 ${judged.length}/${judged.length}`];
 emitRingState('cards', rangeState[0], rangeState[1]);
+
+// P1-1：状态出口必须**先于**退出码。旧实现先 `process.exit(1)`，冲突夹具下卡片环恰好没有
+// RING-STATE 行（gate 只能靠退码猜 FAIL），也丢掉了点名冲突 id 的机读面。
+if (conflicts.length) process.exit(1);   // 未判全不退非零：见上 ②（链上硬约束，保 SKIP/FAIL 可分）

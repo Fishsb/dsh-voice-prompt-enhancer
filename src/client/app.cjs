@@ -59,7 +59,7 @@ function createClientApp(deps) {
   //     故只修 createVoiceSection 不够。
   const voiceApi = createVoiceState({ host: d.host, storage, timerSvc, fillerState: shared.fillerState, defaults: contracts.VOICE_CONFIG_DEFAULTS, normalizeVadSilenceMs: contracts.normalizeVadSilenceMs, normalizeCorrectionWindowRounds: contracts.normalizeCorrectionWindowRounds, normalizeDictionaryEntries: contracts.normalizeDictionaryEntries, rpcMethods: contracts.RPC_METHODS, console: d.console });
   const voiceCfgState = voiceApi.voiceCfgState;
-  const correction = createCorrectionState({ voiceCfgState, correctionStateCore: { CORRECTION_PHASES: shared.CORRECTION_PHASES, correctionPhaseKnown: shared.correctionPhaseKnown, correctionPhaseOf: shared.correctionPhaseOf, correctionFailureTicket: shared.correctionFailureTicket, correctionFailureConsume: shared.correctionFailureConsume } });
+  const correction = createCorrectionState({ voiceCfgState, correctionStateCore: { CORRECTION_PHASES: shared.CORRECTION_PHASES, correctionPhaseKnown: shared.correctionPhaseKnown, correctionPhaseOf: shared.correctionPhaseOf, correctionFailureTicket: shared.correctionFailureTicket, correctionFailureConsume: shared.correctionFailureConsume, correctionUiKey: shared.correctionUiKey } });
   const officialVoiceBridge = createOfficialVoiceBridge({
     window: d.window, document: d.document, navigator: d.navigator, MutationObserver: d.MutationObserver,
     voiceCfgState, vadRequiredQuiet: voiceApi.vadRequiredQuiet, vadSilenceMsOf: voiceApi.vadSilenceMsOf,

@@ -18,7 +18,6 @@ const { createGenerationStage } = require('./domains/enhance/generate.cjs');
 const { createCommitStage } = require('./domains/enhance/commit.cjs');
 const { createCorrectionRunner } = require('./domains/voice/correction.cjs');
 const correctionSwitch = require('./domains/voice/switch.cjs');
-const { enhanceSuccessResult, enhanceFailureResult } = require('./domains/enhance/result.cjs');
 const prompts = require('./domains/enhance/prompts.cjs');
 const { RPC_METHODS } = require('../shared/contracts/rpc.cjs');
 
@@ -166,7 +165,6 @@ function createHostPlugin(harness, runtime) {
         wrapPublishText: pure.wrapPublishText,
         buildMemoryDeltaHint: pure.buildMemoryDeltaHint,
         buildChatMessages: pure.buildChatMessages,
-        enhanceSuccessResult, enhanceFailureResult,
         stripScenarioEcho: pure.stripScenarioEcho,
         computeBackoffDelayMs: pure.computeBackoffDelayMs,
         isRetryableFailure: pure.isRetryableFailure,

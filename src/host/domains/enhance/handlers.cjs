@@ -73,8 +73,6 @@ function createEnhanceHandlers(deps) {
   const wrapPublishText = d.wrapPublishText;
   const buildMemoryDeltaHint = d.buildMemoryDeltaHint;
   const buildChatMessages = d.buildChatMessages;
-  const enhanceSuccessResult = d.enhanceSuccessResult;
-  const enhanceFailureResult = d.enhanceFailureResult;
   const stripScenarioEcho = d.stripScenarioEcho;
   const computeBackoffDelayMs = d.computeBackoffDelayMs;
   const isRetryableFailure = d.isRetryableFailure;

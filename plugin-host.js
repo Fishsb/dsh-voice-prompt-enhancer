@@ -3013,8 +3013,6 @@ function createEnhanceHandlers(deps) {
   const wrapPublishText = d.wrapPublishText;
   const buildMemoryDeltaHint = d.buildMemoryDeltaHint;
   const buildChatMessages = d.buildChatMessages;
-  const enhanceSuccessResult = d.enhanceSuccessResult;
-  const enhanceFailureResult = d.enhanceFailureResult;
   const stripScenarioEcho = d.stripScenarioEcho;
   const computeBackoffDelayMs = d.computeBackoffDelayMs;
   const isRetryableFailure = d.isRetryableFailure;
@@ -4691,6 +4689,41 @@ module.exports = { commitEnhanceResult };
 
 return module.exports;
 },
+  "src/host/domains/enhance/result.cjs": function (exports, module, __load) {
+
+'use strict';
+
+// 增强结果归一（目标模式：普通 CommonJS，构建期由打包器内联）。
+// 只负责把生成阶段产物映射为既有 RPC 字段；不改变字段名，不新增必填字段。
+//
+// 兼容性：线上 enhance 返回仍为 { ok, text, model, fallbackUsed?, truncated?, degraded? }。
+// status 只作为**可选**的语义读数附加，供后续客户端统一状态使用。
+const { RESULT_STATUS, resultStatusOf } = __load("src/shared/contracts/result.cjs");
+
+function enhanceSuccessResult(input) {
+  const v = input && typeof input === 'object' ? input : {};
+  const result = { ok: true, text: v.text, model: v.model };
+  if (v.fallbackUsed === true) result.fallbackUsed = true;
+  if (v.truncated === true) result.truncated = true;
+  result.status = resultStatusOf({ ok: true, before: v.before, text: v.text });
+  return result;
+}
+
+function enhanceFailureResult(input) {
+  const v = input && typeof input === 'object' ? input : {};
+  const result = {
+    ok: false,
+    code: v.code || 'LLM_FAILED',
+    status: RESULT_STATUS.FAILED,
+  };
+  if (v.message !== undefined) result.message = v.message;
+  return result;
+}
+
+module.exports = { enhanceSuccessResult, enhanceFailureResult };
+
+return module.exports;
+},
   "src/host/domains/enhance/commit.cjs": function (exports, module, __load) {
 
 'use strict';
@@ -4698,6 +4731,7 @@ return module.exports;
 // 增强提交阶段（目标模式：普通 CommonJS，构建期由打包器内联）。
 // 只把生成阶段的候选产物归一为现有 RPC 返回；不调模型、不读写草稿。
 const { commitEnhanceResult } = __load("src/shared/contracts/enhance-result.cjs");
+const { enhanceSuccessResult, enhanceFailureResult } = __load("src/host/domains/enhance/result.cjs");
 
 function createCommitStage(deps) {
   const d = deps && typeof deps === 'object' ? deps : {};
@@ -4706,11 +4740,18 @@ function createCommitStage(deps) {
   function enhanceStageCommit(state) {
     const candidate = state && state.enhanceCandidate ? state.enhanceCandidate : null;
     if (!candidate || typeof candidate !== 'object') {
-      state.result = { ok: false, status: 'failed', code: 'LLM_FAILED' };
+      state.result = enhanceFailureResult({ code: 'LLM_FAILED' });
       hlog('[enhance] commit rejected: missing candidate');
       return state;
     }
-    state.result = commitEnhanceResult(candidate);
+    // 生产结果归一的两条真实调用腿：成功候选走 enhanceSuccessResult，
+    // 其余（取消/超时/截断/失败）仍由共享契约 commitEnhanceResult 兜底。
+    state.result = (candidate.kind === 'ok' && typeof candidate.text === 'string' && candidate.text !== '')
+      ? enhanceSuccessResult({
+        before: candidate.before, text: candidate.text, model: candidate.model,
+        fallbackUsed: candidate.fallbackUsed === true, truncated: candidate.truncated === true,
+      })
+      : commitEnhanceResult(candidate);
     return state;
   }
 
@@ -5242,41 +5283,6 @@ module.exports = {
   CORRECTION_OUTPUT_LIMIT,
   createCorrectionRunner,
 };
-return module.exports;
-},
-  "src/host/domains/enhance/result.cjs": function (exports, module, __load) {
-
-'use strict';
-
-// 增强结果归一（目标模式：普通 CommonJS，构建期由打包器内联）。
-// 只负责把生成阶段产物映射为既有 RPC 字段；不改变字段名，不新增必填字段。
-//
-// 兼容性：线上 enhance 返回仍为 { ok, text, model, fallbackUsed?, truncated?, degraded? }。
-// status 只作为**可选**的语义读数附加，供后续客户端统一状态使用。
-const { RESULT_STATUS, resultStatusOf } = __load("src/shared/contracts/result.cjs");
-
-function enhanceSuccessResult(input) {
-  const v = input && typeof input === 'object' ? input : {};
-  const result = { ok: true, text: v.text, model: v.model };
-  if (v.fallbackUsed === true) result.fallbackUsed = true;
-  if (v.truncated === true) result.truncated = true;
-  result.status = resultStatusOf({ ok: true, before: v.before, text: v.text });
-  return result;
-}
-
-function enhanceFailureResult(input) {
-  const v = input && typeof input === 'object' ? input : {};
-  const result = {
-    ok: false,
-    code: v.code || 'LLM_FAILED',
-    status: RESULT_STATUS.FAILED,
-  };
-  if (v.message !== undefined) result.message = v.message;
-  return result;
-}
-
-module.exports = { enhanceSuccessResult, enhanceFailureResult };
-
 return module.exports;
 },
   "src/host/domains/enhance/prompts.cjs": function (exports, module, __load) {
@@ -6265,7 +6271,6 @@ const { createGenerationStage } = __load("src/host/domains/enhance/generate.cjs"
 const { createCommitStage } = __load("src/host/domains/enhance/commit.cjs");
 const { createCorrectionRunner } = __load("src/host/domains/voice/correction.cjs");
 const correctionSwitch = __load("src/host/domains/voice/switch.cjs");
-const { enhanceSuccessResult, enhanceFailureResult } = __load("src/host/domains/enhance/result.cjs");
 const prompts = __load("src/host/domains/enhance/prompts.cjs");
 const { RPC_METHODS } = __load("src/shared/contracts/rpc.cjs");
 
@@ -6413,7 +6418,6 @@ function createHostPlugin(harness, runtime) {
         wrapPublishText: pure.wrapPublishText,
         buildMemoryDeltaHint: pure.buildMemoryDeltaHint,
         buildChatMessages: pure.buildChatMessages,
-        enhanceSuccessResult, enhanceFailureResult,
         stripScenarioEcho: pure.stripScenarioEcho,
         computeBackoffDelayMs: pure.computeBackoffDelayMs,
         isRetryableFailure: pure.isRetryableFailure,

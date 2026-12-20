@@ -223,21 +223,21 @@ function correctionPhaseKnown(p) {
 function correctionPhaseView(phase) {
   var p = phase;
   if (p === CORRECTION_PHASES.RUNNING) {
-    return { phase: p, key: 'voiceCorrectionStateRunning', cls: 'dsh-enh-btn-busy dsh-enh-btn-text', ariaLive: 'polite', spinner: true };
+    return { phase: p, key: __DSH_CORRECTION_STATE__.correctionUiKey(CORRECTION_PHASES.RUNNING), cls: 'dsh-enh-btn-busy dsh-enh-btn-text', ariaLive: 'polite', spinner: true };
   }
   if (p === CORRECTION_PHASES.CHANGED) {
-    return { phase: p, key: 'voiceCorrectionStateChanged', cls: 'dsh-enh-btn-result dsh-enh-btn-text', ariaLive: 'polite', spinner: false };
+    return { phase: p, key: __DSH_CORRECTION_STATE__.correctionUiKey(CORRECTION_PHASES.CHANGED), cls: 'dsh-enh-btn-result dsh-enh-btn-text', ariaLive: 'polite', spinner: false };
   }
   if (p === CORRECTION_PHASES.UNCHANGED) {
-    return { phase: p, key: 'voiceCorrectionStateUnchanged', cls: 'dsh-enh-btn-text', ariaLive: 'polite', spinner: false };
+    return { phase: p, key: __DSH_CORRECTION_STATE__.correctionUiKey(CORRECTION_PHASES.UNCHANGED), cls: 'dsh-enh-btn-text', ariaLive: 'polite', spinner: false };
   }
   if (p === CORRECTION_PHASES.SKIPPED) {
-    return { phase: p, key: 'voiceCorrectionStateSkipped', cls: 'dsh-enh-btn-text dsh-plg-upd-outdated', ariaLive: 'polite', spinner: false };
+    return { phase: p, key: __DSH_CORRECTION_STATE__.correctionUiKey(CORRECTION_PHASES.SKIPPED), cls: 'dsh-enh-btn-text dsh-plg-upd-outdated', ariaLive: 'polite', spinner: false };
   }
   if (p === CORRECTION_PHASES.FAILED) {
-    return { phase: p, key: 'voiceCorrectionStateFailed', cls: 'dsh-enh-btn-text dsh-vi-err', ariaLive: 'assertive', spinner: false };
+    return { phase: p, key: __DSH_CORRECTION_STATE__.correctionUiKey(CORRECTION_PHASES.FAILED), cls: 'dsh-enh-btn-text dsh-vi-err', ariaLive: 'assertive', spinner: false };
   }
-  return { phase: CORRECTION_PHASES.IDLE, key: 'voiceCorrectionStateIdle', cls: 'dsh-enh-btn-text', ariaLive: 'polite', spinner: false };
+  return { phase: CORRECTION_PHASES.IDLE, key: __DSH_CORRECTION_STATE__.correctionUiKey(CORRECTION_PHASES.IDLE), cls: 'dsh-enh-btn-text', ariaLive: 'polite', spinner: false };
 }
 
 function correctionSnapshot() {

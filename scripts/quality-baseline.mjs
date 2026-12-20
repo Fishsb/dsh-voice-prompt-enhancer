@@ -67,7 +67,8 @@ for (const [input, expected] of corpus.correction.correct) {
 const cleanElapsedMs = Number(process.hrtime.bigint() - cleanStarted) / 1e6;
 
 function runNamedTests(file, pattern) {
-  const p = spawnSync(process.execPath, ['--test', '--test-name-pattern', pattern, file], {
+  // P1-2：显式 TAP reporter（Node 24 默认 spec 输出不含 ok/not ok 行，会把 30/30 误读成 0/0）。
+  const p = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern', pattern, file], {
     cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
   });
   const text = String(p.stdout || '') + String(p.stderr || '');

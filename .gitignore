@@ -21,6 +21,8 @@ AGENTS.md
 docs/devref/
 # AgentTeams 协作状态（已归档 team 的 inbox/*.jsonl、team.json 与 retired-members.json，本机机读件，不入仓）
 .agent-teams/
+# 项目卡片（用户/看板持有的本地治理数据，非发布物；release 不应把未跟踪卡片带入）
+PROJECT-CARDS.md
 
 # ---- 临时与系统文件 ----
 *.log

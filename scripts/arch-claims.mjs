@@ -465,7 +465,12 @@ const CLAIMS = [
         const legacyGone = legacy.length === 0;
         const pipelineBorn = has('domains/enhance/pipeline.cjs');
         const correctionBorn = has('domains/voice/switch.cjs');
-        const resultBorn = has('domains/enhance/result.cjs');
+        const commitSrc = read('src/host/domains/enhance/commit.cjs');
+        // P1-9：结果归一不再只判文件存在，判「commit 阶段真实 require 并调用 result.cjs 的两个映射函数」。
+        const resultWired = has('domains/enhance/result.cjs')
+          && commitSrc.includes("require('./result.cjs')")
+          && commitSrc.includes('enhanceSuccessResult(')
+          && commitSrc.includes('enhanceFailureResult(');
         const diagnosticsBorn = has('domains/diagnostics/log.cjs');
         const runnerBorn = has('domains/voice/correction.cjs');
         const runtimeBorn = has('domains/enhance/runtime.cjs');
@@ -479,7 +484,7 @@ const CLAIMS = [
         const appBorn = has('app.cjs');
         const logsLastBorn = diagnosticsBorn && read('src/host/domains/diagnostics/log.cjs').includes('logsLast');
         const contextBorn = has('domains/enhance/context.cjs') && read('src/host/domains/enhance/context.cjs').includes('buildV2ContextBlock');
-        return assert(files.length === 20 && legacyGone && appBorn && pipelineBorn && correctionBorn && resultBorn && diagnosticsBorn && runnerBorn && runtimeBorn && analyzeBorn && retrieveBorn && assembleBorn && generationBorn && commitBorn && modelsRpcBorn && templateRpcBorn && logsLastBorn && contextBorn, `${files.length} 件 / ${n} 行｜旧 chunk ${legacyGone ? '已退役' : '复活: ' + legacy.join(',')}｜装配入口 ${appBorn ? '在位' : '缺失'}｜阶段执行器 ${pipelineBorn ? '在位' : '缺失'}｜纠错开关 ${correctionBorn ? '在位' : '缺失'}｜结果归一 ${resultBorn ? '在位' : '缺失'}｜诊断日志 ${diagnosticsBorn ? '在位' : '缺失'}｜logs/last ${logsLastBorn ? '在位' : '缺失'}｜纠错执行域 ${runnerBorn ? '在位' : '缺失'}｜增强运行时 ${runtimeBorn ? '在位' : '缺失'}｜analyze ${analyzeBorn ? '在位' : '缺失'}｜retrieve ${retrieveBorn ? '在位' : '缺失'}｜assemble ${assembleBorn ? '在位' : '缺失'}｜llm ${generationBorn ? '在位' : '缺失'}｜commit ${commitBorn ? '在位' : '缺失'}｜模型 RPC ${modelsRpcBorn ? '在位' : '缺失'}｜模板 RPC ${templateRpcBorn ? '在位' : '缺失'}｜V2 上下文 ${contextBorn ? '在位' : '缺失'}`);
+        return assert(files.length === 20 && legacyGone && appBorn && pipelineBorn && correctionBorn && resultWired && diagnosticsBorn && runnerBorn && runtimeBorn && analyzeBorn && retrieveBorn && assembleBorn && generationBorn && commitBorn && modelsRpcBorn && templateRpcBorn && logsLastBorn && contextBorn, `${files.length} 件 / ${n} 行｜旧 chunk ${legacyGone ? '已退役' : '复活: ' + legacy.join(',')}｜装配入口 ${appBorn ? '在位' : '缺失'}｜阶段执行器 ${pipelineBorn ? '在位' : '缺失'}｜纠错开关 ${correctionBorn ? '在位' : '缺失'}｜结果归一 ${resultWired ? '真实调用可达' : '缺失/未接线'}｜诊断日志 ${diagnosticsBorn ? '在位' : '缺失'}｜logs/last ${logsLastBorn ? '在位' : '缺失'}｜纠错执行域 ${runnerBorn ? '在位' : '缺失'}｜增强运行时 ${runtimeBorn ? '在位' : '缺失'}｜analyze ${analyzeBorn ? '在位' : '缺失'}｜retrieve ${retrieveBorn ? '在位' : '缺失'}｜assemble ${assembleBorn ? '在位' : '缺失'}｜llm ${generationBorn ? '在位' : '缺失'}｜commit ${commitBorn ? '在位' : '缺失'}｜模型 RPC ${modelsRpcBorn ? '在位' : '缺失'}｜模板 RPC ${templateRpcBorn ? '在位' : '缺失'}｜V2 上下文 ${contextBorn ? '在位' : '缺失'}`);
       }),
       
       A('A194-2', '结构', '①协议事实源改由注册面派生（废除 protocol.js）', 'src/protocol.js 不存在且 scripts/rpc-manifest.mjs 存在', () => {
@@ -1440,7 +1445,14 @@ if (has('--check')) {
   //   否则"有环未判"会被读成"判过了"。这条在**加指纹前就已存在**（实测：治理根态输出
   //   「✓ 结构判据一致：… SKIP 0」而工件形态输出同样以「✓ 结构判据一致」开头、SKIP 3——
   //   门禁编排器靠**尾行计数**兜住了，但人读会被误导）。声明它，不改任何环的判定语义。
-  const partial = skips.length > 0;
+  // P0-1（2026-12-19 · 门禁假绿）：`missing-doc` / `missing-marker` 是**文档投影未判**，
+  //   不是断言级 `skips`。旧实现只把 `skips` 计入 partial 与 ringState ⇒ 正文打印
+  //   「不记 PASS」而机读面仍发 `RING-STATE arch-claims PASS`（gate/CI 拿到假绿）。
+  //   现把这两种 drift.kind 并入三态：无冲突/真漂移时落 **SKIP**（exit 0，交由 gate 按未判处理）。
+  //   ⚠ 不动既有语义：`drift` 仍 FAIL；`stale-readings` 仍按「提示刷新、不记冲突、不判漂移」。
+  const driftUnjudged = drift.kind === 'missing-doc' || drift.kind === 'missing-marker';
+  const unjudgedIds = [...skips.map((s) => s.id), ...(driftUnjudged ? [drift.kind] : [])];
+  const partial = unjudgedIds.length > 0;
   const fpLine = `判据面指纹 ${localFp}（${localN} 条断言）${drift.docFp && drift.docFp !== localFp ? `｜⚠ 投影内指纹不一致：${drift.docFp}` : ''}`;
 
   if (drift.kind === 'missing-marker') {
@@ -1468,8 +1480,8 @@ if (has('--check')) {
 
   // 状态出口（T1/P5）：三态与尾行、退出码**同源**——基于上面 M-1 的 drift.kind 分类（不再用字符串比较）。
   // ⚠ 只有**真漂移**（drift）与**真冲突**（conflicts）才 FAIL。
-  //   missing-doc = 治理档不在（CI/干净 clone 必然缺位，gitignore 覆盖）⇒ 结构性缺位 ⇒ SKIP；
-  //   missing-marker / stale-readings = 不判漂移（既有口径）⇒ 连同无冲突时落 SKIP 或 PASS。
+  //   missing-doc / missing-marker = 文档投影未判（治理档不在 / 缺标记区）⇒ 结构性缺位 ⇒ **SKIP**；
+  //   stale-readings = 不判漂移（既有口径）⇒ 无 skips 时仍落 PASS（只打印刷新提示，不在本批改动范围）。
   //   ⚠ 不得把 missing-doc 记 FAIL：退出码路径只给 drift 退 1，记 FAIL 会产出「FAIL 而 exit 0」的自相矛盾
   //     （CI 实测踩到：RING arch-claims FAIL exit 0）。
   const driftIsReal = drift.kind === 'drift';
@@ -1477,8 +1489,8 @@ if (has('--check')) {
     ? ['FAIL', conflicts.length
       ? `结构判据冲突 ${conflicts.length} 条：${conflicts.map((c) => c.id).join(', ')}`
       : '文档漂移：判据表与投影不一致']
-    : skips.length
-      ? ['SKIP', `断言 ${passed.length} 通过 · 冲突 0 · SKIP ${skips.length}（未判：${skips.map((s) => s.id).join(',')}——本地治理档/日志缺位，不记 PASS）`]
+    : unjudgedIds.length
+      ? ['SKIP', `断言 ${passed.length} 通过 · 冲突 0 · SKIP ${unjudgedIds.length}（未判：${unjudgedIds.join(',')}——本地治理档/日志缺位，不记 PASS）`]
       : ['PASS', `断言 ${passed.length} 通过 · 冲突 0 · SKIP 0 · 在册未达 ${pendingTargets.length} · 在册缺陷 ${DEFECTS.length}`];
   if (conflicts.length) {
     console.log(`✗ 结构判据冲突 ${conflicts.length} 条：${conflicts.map((c) => c.id).join(', ')}`);
@@ -1510,12 +1522,12 @@ if (has('--check')) {
     process.exit(1);
   }
   const tail = partial
-    ? `（${passed.length} 条判定通过；另有 SKIP ${skips.length} 条**未判**：${skips.map((s) => s.id).join(', ')}——本条不是"全过"）`
+    ? `（${passed.length} 条判定通过；另有 SKIP ${unjudgedIds.length} 条**未判**：${unjudgedIds.join(', ')}——本条不是"全过"）`
     : '（——有处置指向、尚未处置）';
-  console.log(`✓ 结构判据一致${partial ? '（未判全）' : ''}：断言 ${passed.length} 通过 · 冲突 0 · SKIP ${skips.length}（本地档/日志缺位）· 在册未达 ${pendingTargets.length} · 在册缺陷 ${DEFECTS.length}${tail}｜${fpLine}`
+  console.log(`✓ 结构判据一致${partial ? '（未判全）' : ''}：断言 ${passed.length} 通过 · 冲突 0 · SKIP ${unjudgedIds.length}（本地档/日志缺位）· 在册未达 ${pendingTargets.length} · 在册缺陷 ${DEFECTS.length}${tail}｜${fpLine}`
     + (drift.kind === 'stale-readings' ? `｜读数快照 env=${drift.docEnv || '?'} ≠ 本次 env=${SNAP_ENV}（表体与判据面一致，仅读数列陈旧；跑 --write 可刷新，不记冲突）` : ''));
   // 收尾措辞的诚实腿：有 SKIP 时不得只留一个 ✓ 让编排器/人读成"全过"。
-  if (partial) console.log(`⤫ 未判全：SKIP ${skips.length} 条（${skips.map((s) => s.id).join(', ')}）——不记 PASS`);
+  if (partial) console.log(`⤫ 未判全：SKIP ${unjudgedIds.length} 条（${unjudgedIds.join(', ')}）——不记 PASS`);
   // 正常出口：与环级状态同源打契约行（恰一行，走 stderr）
   emitRingState('arch-claims', ringState[0], ringState[1]);
 }

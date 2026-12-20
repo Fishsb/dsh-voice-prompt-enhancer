@@ -51,9 +51,37 @@ const args = process.argv.slice(2);
 const RANGE = args.includes('--range') ? args[args.indexOf('--range') + 1] : 'HEAD';
 const ALLOW = new Set((args.includes('--allow') ? args[args.indexOf('--allow') + 1] : '').split(',').filter(Boolean));
 let failures = 0;
+let skips = 0;
+let skipReason = '';
 const fail = (r, m) => { failures++; console.log('FAIL | ' + r + ' | ' + m); };
 const pass = (r, m) => console.log('PASS | ' + r + ' | ' + m);
-const git = (a) => { const r = spawnSync('git', ['-c', 'safe.directory=*', '-C', ROOT, ...a], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 30000 }); return r.status === 0 ? r.stdout : ''; };
+const skip = (r, m) => { skips++; skipReason = r + '：' + m; console.log('SKIP | ' + r + ' | ' + m); };
+
+/** git 探针（P0-2 · 2026-12-19 · 门禁假绿修复）。
+ *
+ *  病历：旧实现 `status === 0 ? stdout : ''` 把「git 不可用 / 非 git 检出 / diff 报错」
+ *    与「合法空 diff」压成同一个空串 ⇒ R1 在 PATH 无 git、非 git 目录、`--range` 报错时
+ *    都打印 `PASS | R1 | 0 个新声明全部有引用` 并发出 `RING-STATE dead-code PASS`（假绿）。
+ *  现返回 `{ ok, kind, stdout, reason }`：只有 **git 成功且 stdout 可读** 才 ok=true；
+ *    · kind='unavailable'（spawn 失败，如 PATH 无 git）/ 'not-a-repo'（非 git 检出）⇒ R1 **SKIP**（未判，不记 PASS）；
+ *    · kind='failed'（git 返回非零且不是"非仓库"，如 --range 非法 / diff 不可读）⇒ R1 **FAIL**（fail-closed）。
+ *  空 diff 与不可读的区分落在 R1 输出上：前者 PASS 并注明「git diff 成功且为空」，后者绝不出现 PASS。
+ *  ⚠ `LC_ALL=C`：让 git 的 "not a git repository" 归因不随宿主语言漂移（只影响本次 spawn）。
+ */
+const git = (a) => {
+  const r = spawnSync('git', ['-c', 'safe.directory=*', '-C', ROOT, ...a], {
+    encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 30000, env: { ...process.env, LC_ALL: 'C' },
+  });
+  if (r.error) return { ok: false, kind: 'unavailable', stdout: '', reason: '无法执行 git（' + (r.error.code || r.error.message) + '）' };
+  if (r.status !== 0) {
+    const err = String(r.stderr || '').trim();
+    const last = err.split('\n').filter(Boolean).slice(-1)[0] || '无 stderr';
+    const notRepo = /not a git repository|not a git work tree/i.test(err);
+    return { ok: false, kind: notRepo ? 'not-a-repo' : 'failed', stdout: '', reason: 'git 退出 ' + r.status + '：' + last };
+  }
+  if (typeof r.stdout !== 'string') return { ok: false, kind: 'failed', stdout: '', reason: 'git stdout 非字符串（不可读）' };
+  return { ok: true, kind: 'ok', stdout: r.stdout, reason: '' };
+};
 
 /**
  * ⚠⚠ 单一事实源（P2 复核处置批 2026-10-13 · 处置 F1/F2）：`lib/` 侧的**全部手改 .cjs 模块**。
@@ -85,17 +113,28 @@ const libTargets = () => libManifest.libHandwrittenTargets();
 const addedByFile = new Map();
 let curFile = null;
 const diffArgs = RANGE === 'HEAD' ? ['diff', '--unified=0', 'HEAD'] : ['diff', '--unified=0', RANGE];
-for (const line of git(diffArgs).split('\n')) {
-  if (line.startsWith('+++ b/')) curFile = line.slice(6);
-  else if (line.startsWith('+') && !line.startsWith('+++')) {
-    if (!curFile) continue;
-    if (!addedByFile.has(curFile)) addedByFile.set(curFile, []);
-    addedByFile.get(curFile).push(line.slice(1));
+const diffProbe = git(diffArgs);
+const diffEmpty = diffProbe.ok && diffProbe.stdout.trim() === '';
+if (diffProbe.ok) {
+  for (const line of diffProbe.stdout.split('\n')) {
+    if (line.startsWith('+++ b/')) curFile = line.slice(6);
+    else if (line.startsWith('+') && !line.startsWith('+++')) {
+      if (!curFile) continue;
+      if (!addedByFile.has(curFile)) addedByFile.set(curFile, []);
+      addedByFile.get(curFile).push(line.slice(1));
+    }
   }
 }
 
 // ---- R1 新声明必须有引用 ----
 {
+  if (!diffProbe.ok) {
+    // fail-closed：git 面不可判时，R1 绝不能报 PASS。环境不可判（无 git / 非 git 检出）落 SKIP；
+    // 其余 git 调用失败（--range 非法 / diff 输出不可读）落 FAIL —— 两者都必须让「R1 PASS」消失。
+    const m = 'git diff 不可读：' + diffProbe.reason + ' ⇒ 新增声明无从判定（不是"空 diff"，不记 PASS）';
+    if (diffProbe.kind === 'unavailable' || diffProbe.kind === 'not-a-repo') skip('R1', m);
+    else fail('R1', m);
+  } else {
   const declRe = /(?:^|\n)?\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=|\s*(?:export\s+)?class\s+([A-Za-z_$][\w$]*)\s*{/g;
   const declared = new Map();
   for (const [file, lines] of addedByFile) {
@@ -111,15 +150,27 @@ for (const line of git(diffArgs).split('\n')) {
       }
     }
   }
+  // P0-2 修复（2026-12-19 · 门禁假绿）：R1 语料面**只取 git 受控文件**。
+  //   病历：旧实现用 fs 递归遍历全仓，且只排除 node_modules/.git/dist/assets/release-notes；
+  //   `.agent-teams/`（以及 .hob/.roundtable/.workbuddy 等本地治理目录）里的任务输出/团队状态
+  //   会含新声明同名文本，被 R1 误当「已有引用」⇒ 一条零调用点的新声明也能 PASS（实测：
+  //   `.agent-teams/prompt-enhancer-overview/team.json:415` 含 `p0Gate` + `DeadProbe` 拼接名）。
+  //   `git ls-files --cached --others --exclude-standard` 同时覆盖已跟踪文件与未忽略的新文件，
+  //   且天然排除 .gitignore 的本地目录；语料面因此与「会被提交/审查的文件面」一致。
   const corpus = [];
-  const walkAll = (dir) => {
-    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, ent.name);
-      if (ent.isDirectory()) { if (!/^(node_modules|\.git|dist|assets|release-notes)$/.test(ent.name)) walkAll(full); continue; }
-      if (/\.(cjs|mjs|js|json)$/.test(ent.name)) corpus.push(full);
+  const corpusProbe = git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']);
+  let corpusOk = corpusProbe.ok;
+  if (!corpusProbe.ok) {
+    fail('R1', 'git ls-files 不可读：' + corpusProbe.reason + ' ⇒ 语料面无法判定（不记 PASS）');
+  } else {
+    for (const rel of corpusProbe.stdout.split('\0')) {
+      if (!rel) continue;
+      if (!/\.(cjs|mjs|js|json)$/.test(rel)) continue;
+      const full = path.join(ROOT, rel);
+      // git ls-files 可能列出已从工作区删除但仍在索引中的文件；跳过缺位，避免语料读取抛错。
+      if (fs.existsSync(full)) corpus.push(full);
     }
-  };
-  walkAll(ROOT);
+  }
   let bad = 0;
   for (const [name, file] of declared) {
     const re = new RegExp('\\b' + name.replace(/\$/g, '\\$') + '\\b', 'g');
@@ -131,7 +182,9 @@ for (const line of git(diffArgs).split('\n')) {
     }
     if (count < 2) { fail('R1', path.relative(ROOT, path.join(ROOT, file)) + ' 新声明 ' + name + ' 全仓无调用点'); bad++; }
   }
-  if (!bad) pass('R1', declared.size + ' 个新声明全部有引用');
+  if (!bad && corpusOk) pass('R1', declared.size + ' 个新声明全部有引用'
+    + (diffEmpty ? '（git diff 成功且为空：本次无新增行，空 diff 与不可读已区分）' : ''));
+  }
 }
 
 // ---- R2 client chunk 未声明标识符 ----
@@ -577,8 +630,10 @@ for (const line of git(diffArgs).split('\n')) {
   if (!problems.length) pass('R7', totalChunks + ' 个字符串形态 client chunk（目标模式下应为 0 件，非覆盖判据）｜client/host 单一入口装配图可构建｜lib/client.cjs factory PARSE OK｜plugin-host.js 求值 PARSE OK（污染 0 处）');
 }
 
-console.log(failures ? ('\n✗ 门禁未通过（' + failures + ' 处）') : '\n✅ 死代码门禁通过');
-// 状态行与下面的退出码**同源同处**产出：不另算一遍，免出第二个裁决点。
-emitRingState('dead-code', failures ? 'FAIL' : 'PASS',
-  failures ? failures + ' 处 FAIL（R1–R7）' : 'R1–R7 全过');
+// P0-2：三态与退出码同源同处产出。SKIP（git 面不可判）≠ PASS，也 ≠ FAIL：
+//   exit 0 保持「本环自身没有判出失败」，但 RING-STATE 必须是 SKIP，gate 据此按未判处理（3 态纪律）。
+console.log(failures ? ('\n✗ 门禁未通过（' + failures + ' 处）') : skips ? ('\n⤫ 门禁未判全（' + skips + ' 处 SKIP）') : '\n✅ 死代码门禁通过');
+emitRingState('dead-code',
+  failures ? 'FAIL' : skips ? 'SKIP' : 'PASS',
+  failures ? failures + ' 处 FAIL（R1–R7）' : skips ? skips + ' 处 SKIP（' + skipReason + '）——未判全，不记 PASS' : 'R1–R7 全过');
 process.exitCode = failures ? 1 : 0;

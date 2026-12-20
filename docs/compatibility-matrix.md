@@ -101,7 +101,7 @@
 | `voice.dictionary.entries` | array | `[]` | 学习词典 `[{from,to,hits,at,enabled}]`（≤500 条，词长 ≤20）⚠ 2026-11-17 订正：原写「≤20 条，词长 ≤10」与 `lib/voice-config.cjs:76-77` 不符 |
 | `template.mode` | string | `builtin` | 模板模式（兼容保留；新 UI 以每模式 `pick` 为准） |
 | `template.texts` | object | 内置 | 每模式模板（兼容保留；有 `pick` 时不再参与解析） |
-| `template.pick` | object | 各模式 `default` | 每模式选中模板键：`default`（默认模板）/ `increment`（增量模板）/ `custom:<index>`（自定义列表条目）；非法/越界回退 `default`。旧内置键 `supplement` / `dev` 读取时迁为 `increment`（`plugin-host.js:1691`） |
+| `template.pick` | object | 各模式 `default` | 每模式选中模板键：`default`（默认模板）/ `increment`（增量模板）/ `custom:<index>`（自定义列表条目）；非法/越界回退 `default`。旧内置键 `supplement` / `dev` 读取时迁为 `increment`（`plugin-host.js:990`） |
 | `template.custom` | object | 各模式 `[]` | 每模式自定义模板列表 `[{name, text}]`：≤10 条/模式，`text` ≤4000，`name` ≤40 |
 | `fallback` | array | 内置 | 模型链 |
 | `customModels` | array | `[]` | 自定义模型 |
@@ -148,7 +148,7 @@
 
 > **已移除（2026-10-06）**：`@deepseek-ai/dsh-client-runtime` 原列于上表首位（peer + `dsh.client.inject` 同名，边界 `^0.1.0-rc.6`）。该包自 DSH `0.2.0` 起**已从发行物中消失**（0.2.0-rc.2 的 62 个 `dsh-client-*` 中无它；npm 末版 `0.1.1-rc.2` @2026-08-21 后停发），而 `^0.1.0-rc.6` 在 semver 上**不含 0.2.x** ⇒ 二者叠加使插件在 0.2.0-rc.2 上被 `evaluatePluginCompatibility` 判为不兼容并 deny（远端 issue #11 / #12 与本机 `skipping profile bundle` 同根因）。实测本仓**对该包零真实引用**（`src/`、`lib/`、`scripts/`、`test/`、`cordis.patch.yml`、`plugin-host.js`、`README*` 全零命中；产物 `lib/client.cjs` 唯一 `require` 是 `'react'`），故**直接移除声明**而非放宽版本。依据与逐条证据见 `docs/internal/适配勘察-2026-10-06.md`（§3.1/§3.4）与 CHANGELOG `[Unreleased]` 2026-10-06 条目。
 
-说明：`package.json` `dependencies` **现为空**（`{}`）——⚠ **P2 复核处置批（2026-10-13 · F3 级联）**：原唯一依赖 `undici` 的使用面（`lib/net-proxy.cjs` 的 `httpsGetProxied` / `httpsGetDirect` / `agentForProxy` 出网出口族）经复核确认从唯一活导出 `curlProxyArgs` **不可达**、全仓零消费者后**整体删除** ⇒ 全仓（`src/` · `lib/` · `scripts/` · `test/` · `plugin-host.js` · `cordis.patch.yml`）**零真实引用** ⇒ 按红线「只有声明、无真实引用 → 直接移除」连同 `package-lock.json` root 条目与 `scripts/sync-runtime.mjs` 的依赖同步段一并移除（更早背景：P1-c 起执行器已退役，`ensureExternalExecutor` 亦已随 P2-1 删除）；P1-a（2026-10-13）后**不再服务语音模型下载**——本地引擎及其模型获取链路已整体退役（识别改交官方 `speechToText`，见本文件 §语音条目与 `docs/internal/P1-a-缩批施工-2026-10-12.md`）；host 半部与执行器不声明 peerDependency。上表由 `package.json` `peerDependencies` 与 README「输入框工具行（✨）客户端契约」段落实读得出，改 peerDependency 或槽位契约时须同步本节。
+说明：`package.json` `dependencies` **现为空**（`{}`）——⚠ **P2 复核处置批（2026-10-13 · F3 级联）**：原唯一依赖 `undici` 的使用面（`lib/net-proxy.cjs` 的 `httpsGetProxied` / `httpsGetDirect` / `agentForProxy` 出网出口族）经复核确认从唯一活导出 `curlProxyArgs` **不可达**、全仓零消费者后**整体删除** ⇒ 全仓（`src/` · `lib/` · `scripts/` · `test/` · `plugin-host.js` · `cordis.patch.yml`）**零真实引用** ⇒ 按红线「只有声明、无真实引用 → 直接移除」连同 `package-lock.json` root 条目与 `scripts/sync-runtime.mjs` 的依赖同步段一并移除（更早背景：P1-c 起执行器已退役，`ensureExternalExecutor` 亦已随 P2-1 删除）；P1-a（2026-10-13）后**不再服务语音模型下载**——本地引擎及其模型获取链路已整体退役（识别改交官方 `speechToText`，见本文件 §语音条目与 `docs/internal/P1-a-缩批施工-2026-10-12.md`）；host 半部与执行器不声明 peerDependency。上表由 `package.json` 的 `peerDependencies` 与 `dsh.client.inject` 实读得出（README 仅保留安装说明，不再作为契约事实源），改 peerDependency 或槽位契约时须同步本节。
 
 > **⚠ 2026-10-13 订正（`CHG-029` 红线：用户读得到的地方不得描述已不存在的能力）**：本节原多处以 **🎤** 描述**本插件渲染的**界面元素（如「✨/🎤 不渲染」「🎤 禁用并提示」）。**该表述已不成立**——插件自建 🎤 按钮（`VoiceMicButton` / `.dsh-vi-btn` / `src/client/voice/mic-button.js`）**已随 P1-a（2026-10-13）退役**，`VoiceHotkeyHost` **返回 `null`（无 UI）**；输入框工具行的 🎤 现由**官方**语音控件提供（`@deepseek-ai/dsh-experimental-client-ui-voice-input`，槽位 `conversation.input.activity`，**不是**本插件占用）。本表上方各行已按「**本插件渲染的**」与「**官方的**」逐处区分。
 

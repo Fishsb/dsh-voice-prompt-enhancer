@@ -39,6 +39,7 @@ module.exports = {
   correctionPhaseOf: correctionState.correctionPhaseOf,
   correctionFailureTicket: correctionState.correctionFailureTicket,
   correctionFailureConsume: correctionState.correctionFailureConsume,
+  correctionUiKey: correctionState.correctionUiKey,
   buildCandidates: modelHelpers.buildCandidates,
   prettifyModel: modelHelpers.prettifyModel,
   createClientState: clientState.createClientState,

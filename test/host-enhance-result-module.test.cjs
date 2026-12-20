@@ -48,3 +48,10 @@ test('HER-05 产物内联结果契约与 commit 阶段，生成 -> 提交统一�
   assert.ok(host.includes('commitEnhanceResult(candidate)'), '候选必须由 commit 统一归一');
   assert.equal((host.match(/require\(/g) || []).length, 0, 'host 产物不得含外部 require');
 });
+
+test('HER-06 result.cjs 两个映射函数在 commit 阶段有真实生产调用（非死码）', () => {
+  const commit = fs.readFileSync(path.join(REPO_ROOT, 'src', 'host', 'domains', 'enhance', 'commit.cjs'), 'utf8');
+  assert.ok(commit.includes("require('./result.cjs')"), 'commit 必须 require result.cjs');
+  assert.ok(commit.includes('enhanceSuccessResult('), 'commit 必须调用 enhanceSuccessResult');
+  assert.ok(commit.includes('enhanceFailureResult('), 'commit 必须调用 enhanceFailureResult');
+});

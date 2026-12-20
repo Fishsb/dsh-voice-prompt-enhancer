@@ -1,5 +1,7 @@
 'use strict';
 
+const { correctionUiKey } = require('../../../shared/contracts/ui-state.cjs');
+
 // 纠错状态机纯逻辑（目标模式：普通 CommonJS，构建期由打包器内联）。
 // 职责：相位常量、相位推导、会话归属闸、失败票据高水位。
 // 不负责：计数写入、通知订阅者、读取 voice 配置；这些仍由既有 chunk 承担。
@@ -54,4 +56,5 @@ module.exports = {
   correctionPhaseOf,
   correctionFailureTicket,
   correctionFailureConsume,
+  correctionUiKey,
 };
